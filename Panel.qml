@@ -53,9 +53,13 @@ Panel {
   // after the other before their files go.
   property int clearSerial: 0
   property bool clearingAll: false
-  // the panel's height follows its content smoothly while open
-  property real panelHeight: column.implicitHeight
-  Behavior on panelHeight { enabled: root.opened; NumberAnimation { duration: 280; easing.type: Easing.Bezier; easing.bezierCurve: Anatomy.ease } }
+  // the panel's height follows its content smoothly while open, once the
+  // content is built (else it would grow from 0 on every open)
+  property bool bodyReady: false
+  property real panelHeight: body.item ? body.item.contentHeightHint : 0
+  // the cards' width (the column lives inside the panel's Loader)
+  readonly property real columnWidth: body.item ? body.item.columnWidth : 0
+  Behavior on panelHeight { enabled: root.opened && root.bodyReady; NumberAnimation { duration: 280; easing.type: Easing.Bezier; easing.bezierCurve: Anatomy.ease } }
   property var hostWidget: null
   readonly property var barIdentity: hostWidget || root
 
@@ -300,81 +304,92 @@ Panel {
     bar: root.bar
     open: root.opened
     centerOnBar: false
-    focusTarget: keyCatcher
+    focusTarget: body.item
     contentWidth: panel.fittedContentWidth(Style.space(380))
     contentHeight: panel.fittedContentHeight(root.panelHeight)
 
-    PanelKeyCatcher {
-      id: keyCatcher
+    // Content exists only while the panel is on screen (open or fading out):
+    // closed, it used to stay built for nothing, one copy per monitor.
+    Loader {
+      id: body
       anchors.fill: parent
-      onCloseRequested: root.close()
-      onTabRequested: function(direction) { root.switchPanel(direction) }
+      active: panel.visible
+      onLoaded: Qt.callLater(function() { root.bodyReady = body.status === Loader.Ready })
+      onActiveChanged: if (!active) root.bodyReady = false
 
-      Flickable {
+      sourceComponent: PanelKeyCatcher {
+        readonly property real contentHeightHint: column.implicitHeight
+        readonly property real columnWidth: column.width
         anchors.fill: parent
-        contentWidth: width
-        contentHeight: column.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+        onCloseRequested: root.close()
+        onTabRequested: function(direction) { root.switchPanel(direction) }
 
-        Column {
-          id: column
-          width: parent.width
-          spacing: Style.space(10)
+        Flickable {
+          anchors.fill: parent
+          contentWidth: width
+          contentHeight: column.implicitHeight
+          clip: true
+          boundsBehavior: Flickable.StopAtBounds
 
-          Item {
-            width: parent.width
-            height: Style.space(28)
-            Text {
-              textFormat: Text.PlainText
-              anchors.verticalCenter: parent.verticalCenter
-              text: root.tr("Notificações")
-              color: Anatomy.strong
-              font.family: Anatomy.sans
-              font.pixelSize: 15
-              font.weight: Font.DemiBold
-            }
-            Pill {
-              anchors.right: parent.right
-              anchors.verticalCenter: parent.verticalCenter
-              opacity: root.entries.length > 0 && !root.clearingAll ? 1 : 0
-              visible: opacity > 0
-              Behavior on opacity { NumberAnimation { duration: Anatomy.fast; easing.type: Easing.Bezier; easing.bezierCurve: Anatomy.ease } }
-              label: root.tr("LIMPAR TUDO")
-              onActivated: root.clearAll()
-            }
-          }
-
-          DndRow { width: parent.width }
-
-          // nothing yet (fades in once the last card has gone)
           Column {
-            visible: root.entries.length === 0
-            opacity: visible ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.Bezier; easing.bezierCurve: Anatomy.ease } }
+            id: column
             width: parent.width
-            topPadding: Style.space(18)
-            bottomPadding: Style.space(22)
             spacing: Style.space(10)
-            AnatomyIcon {
-              anchors.horizontalCenter: parent.horizontalCenter
-              size: 26
-              color: Anatomy.muted
-              path: Anatomy.icons.bell
-            }
-            Text {
-              textFormat: Text.PlainText
-              anchors.horizontalCenter: parent.horizontalCenter
-              text: root.tr("Nenhuma notificação")
-              color: Anatomy.muted
-              font.family: Anatomy.sans
-              font.pixelSize: 12
-            }
-          }
 
-          Repeater {
-            model: root.groups
-            delegate: Group { required property var modelData; required property int index; group: modelData; order: index }
+            Item {
+              width: parent.width
+              height: Style.space(28)
+              Text {
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.tr("Notificações")
+                color: Anatomy.strong
+                font.family: Anatomy.sans
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+              }
+              Pill {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                opacity: root.entries.length > 0 && !root.clearingAll ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Anatomy.fast; easing.type: Easing.Bezier; easing.bezierCurve: Anatomy.ease } }
+                label: root.tr("LIMPAR TUDO")
+                onActivated: root.clearAll()
+              }
+            }
+
+            DndRow { width: parent.width }
+
+            // nothing yet (fades in once the last card has gone)
+            Column {
+              visible: root.entries.length === 0
+              opacity: visible ? 1 : 0
+              Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.Bezier; easing.bezierCurve: Anatomy.ease } }
+              width: parent.width
+              topPadding: Style.space(18)
+              bottomPadding: Style.space(22)
+              spacing: Style.space(10)
+              AnatomyIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                size: 26
+                color: Anatomy.muted
+                path: Anatomy.icons.bell
+              }
+              Text {
+                textFormat: Text.PlainText
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.tr("Nenhuma notificação")
+                color: Anatomy.muted
+                font.family: Anatomy.sans
+                font.pixelSize: 12
+              }
+            }
+
+            Repeater {
+              model: root.groups
+              delegate: Group { required property var modelData; required property int index; group: modelData; order: index }
+            }
           }
         }
       }
@@ -646,7 +661,7 @@ Panel {
     property var group: ({ name: "", icon: "", items: [] })
     readonly property bool open: !!root.expanded[group.name]
     readonly property int count: group.items.length
-    width: column.width
+    width: root.columnWidth
 
     function clear() {
       if (leaving) return
@@ -782,7 +797,7 @@ Panel {
     }
     Timer { id: removeTimer; interval: 250; onTriggered: { if (card.selected) root.selectedFile = ""; root.removeEntry(card.entry) } }
 
-    width: column.width
+    width: root.columnWidth
     readonly property real naturalHeight: Math.max(cardIcon.height, textCol.implicitHeight) + Style.space(22)
     height: leaving ? 0 : naturalHeight
     opacity: leaving ? 0 : 1
