@@ -60,7 +60,12 @@ BarWidget {
 
   IpcHandler {
     target: "io.github.hugorolimf.inbox"
-    function toggle(): void { Quickshell.execDetached(["omarchy-shell", "-q", "io.github.hugorolimf.bar", "click", "io.github.hugorolimf.inbox"]) }
+    // Through Island Bar when it is on (it animates the click), otherwise the
+    // panel itself: with Omarchy's own bar the call to Island Bar goes nowhere.
+    function toggle(): void {
+      if (root.bar && root.bar.manifest && root.bar.manifest.id === "io.github.hugorolimf.bar") Quickshell.execDetached(["omarchy-shell", "-q", "io.github.hugorolimf.bar", "click", "io.github.hugorolimf.inbox"])
+      else root.toggle()
+    }
     function refresh(): void { if (panelLoader.item) panelLoader.item.refresh() }
   }
 }
