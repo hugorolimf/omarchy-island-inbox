@@ -227,8 +227,10 @@ Panel {
     close()
     // a way back sent along with it (Omarchy's exec hint; Claude's points
     // at its terminal and tmux pane)
+    // Never run a command a notification carried (execArgv): any local
+    // sender can set one. Like Island Notch since 1.6.4, a click only
+    // brings the sending app forward.
     var argv = null
-    try { argv = JSON.parse(String(e.execArgv || "")) } catch (err) { argv = null }
     // Through ~/.local/bin/hugo-present-after when it exists (the window it
     // lands on arrives animated), else straight.
     var present = ["sh", "-c", 'p="$HOME/.local/bin/hugo-present-after"; if [ -x "$p" ]; then exec "$p" "$@"; else exec "$@"; fi', "sh"]
